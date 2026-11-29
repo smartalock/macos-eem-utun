@@ -1,0 +1,14 @@
+# Build output
+/build/
+/dist/
+/eem-bridge
+*.o
+*.d
+
+# macOS
+.DS_Store
+
+# Local editor / assistant settings
+.claude/settings.local.json
+.vscode/
+.idea/

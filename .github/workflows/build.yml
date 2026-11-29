@@ -1,0 +1,60 @@
+name: build
+
+# Every push / pull request: build the universal binary, run the tests and
+# keep the result as a downloadable workflow artifact.
+# Pushing a tag like v1.2.3: additionally publish a GitHub Release with the
+# binary attached.
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # full history + tags, so `git describe` gives a real version
+
+      - name: Install pkg-config
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+        run: command -v pkg-config >/dev/null || brew install pkgconf
+
+      - name: Build universal binary and run tests
+        run: scripts/build-release.sh
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: eem-bridge-macos-universal
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # needed to create the release
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: eem-bridge-macos-universal
+          path: dist
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes \
+            --verify-tag
